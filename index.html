@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>ChairCount Barber Display</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial Black', Impact, sans-serif; }
+  body { background: #0a0a0c; color: #fff; height: 100vh; width: 100vw; overflow: hidden; display: flex; flex-direction: column; user-select: none; }
+  .barber-stripe {
+    height: 10px;
+    width: 100%;
+    background: repeating-linear-gradient(
+      -45deg,
+      #e63946,
+      #e63946 18px,
+      #ffffff 18px,
+      #ffffff 36px,
+      #1d3557 36px,
+      #1d3557 54px,
+      #ffffff 54px,
+      #ffffff 72px
+    );
+  }
+  #board { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); height: 100%; }
+  .chair {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-right: 2px solid #222;
+    padding: 8px 4px;
+    position: relative;
+  }
+  .chair:last-child { border-right: none; }
+  .hidden { display: none !important; }
+  .badge {
+    background: #18181f;
+    border: 1px solid #333;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 2.2vw;
+    color: #e0e0e0;
+    letter-spacing: 1px;
+    margin-bottom: 1vh;
+  }
+  .count { font-size: 18vw; line-height: 0.95; transition: transform 0.08s ease; }
+  .open { color: #00ff66; text-shadow: 0 0 22px rgba(0, 255, 102, 0.45); }
+  .busy { color: #ff3b1f; text-shadow: 0 0 22px rgba(255, 59, 31, 0.45); }
+  .status { font-size: 1.8vw; margin-top: 1vh; letter-spacing: 1.5px; }
+  .open-text { color: #00ff66; }
+  .busy-text { color: #ff9f1c; }
+  .btn-row { display: flex; gap: 8px; margin-top: 2vh; z-index: 10; }
+  .btn-row button {
+    width: 42px;
+    height: 36px;
+    border-radius: 8px;
+    border: 1px solid #444;
+    background: #1c1c24;
+    color: #fff;
+    font-size: 20px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .btn-row button:active { background: #333; transform: scale(0.94); }
+  #standby {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 50;
+    align-items: center;
+    justify-content: center;
+    color: #262626;
+    font-size: 3vw;
+  }
+  #controls {
+    background: #121217;
+    border-top: 1px solid #262626;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    z-index: 20;
+  }
+  #controls button {
+    background: #23232e;
+    color: #fff;
+    border: 1px solid #3a3a4a;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-family: Arial, sans-serif;
+    font-size: 12px;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<div class="barber-stripe"></div>
+<div id="board">
+  <div class="chair" id="box0">
+    <div class="badge">💈 CHAIR 1</div>
+    <div id="c0" class="count open">0</div>
+    <div id="s0" class="status open-text">OPEN NOW</div>
+    <div class="btn-row"><button onclick="chg(0,-1)">-</button><button onclick="chg(0,1)">+</button></div>
+  </div>
+  <div class="chair" id="box1">
+    <div class="badge">💈 CHAIR 2</div>
+    <div id="c1" class="count open">0</div>
+    <div id="s1" class="status open-text">OPEN NOW</div>
+    <div class="btn-row"><button onclick="chg(1,-1)">-</button><button onclick="chg(1,1)">+</button></div>
+  </div>
+  <div class="chair" id="box2">
+    <div class="badge">💈 CHAIR 3</div>
+    <div id="c2" class="count open">0</div>
+    <div id="s2" class="status open-text">OPEN NOW</div>
+    <div class="btn-row"><button onclick="chg(2,-1)">-</button><button onclick="chg(2,1)">+</button></div>
+  </div>
+  <div class="chair" id="box3">
+    <div class="badge">💈 CHAIR 4</div>
+    <div id="c3" class="count open">0</div>
+    <div id="s3" class="status open-text">OPEN NOW</div>
+    <div class="btn-row"><button onclick="chg(3,-1)">-</button><button onclick="chg(3,1)">+</button></div>
+  </div>
+  <div class="chair" id="box4">
+    <div class="badge">💈 CHAIR 5</div>
+    <div id="c4" class="count open">0</div>
+    <div id="s4" class="status open-text">OPEN NOW</div>
+    <div class="btn-row"><button onclick="chg(4,-1)">-</button><button onclick="chg(4,1)">+</button></div>
+  </div>
+</div>
+<div class="barber-stripe"></div>
+<div id="standby" onclick="toggleStandby()">STANDBY (Tap to Wake)</div>
+<div id="controls">
+  <button onclick="setChairs(3)">3 Chairs</button>
+  <button onclick="setChairs(4)">4 Chairs</button>
+  <button onclick="setChairs(5)">5 Chairs</button>
+  <button onclick="resetAll()">Reset All (0)</button>
+  <button onclick="toggleStandby()">Blackout Off/On</button>
+</div>
+<script>
+  let counts = new Array(0, 0, 0, 0, 0);
+  let activeChairs = 5;
+  let standby = false;
+
+  function render() {
+    document.getElementById('board').style.gridTemplateColumns = 'repeat(' + activeChairs + ', 1fr)';
+    for (let i = 0; i < 5; i++) {
+      const box = document.getElementById('box' + i);
+      if (i < activeChairs) box.classList.remove('hidden');
+      else box.classList.add('hidden');
+
+      const val = counts.slice(i, i + 1).pop();
+      const numEl = document.getElementById('c' + i);
+      const statEl = document.getElementById('s' + i);
+      numEl.textContent = val;
+      if (val === 0) {
+        numEl.className = 'count open';
+        statEl.className = 'status open-text';
+        statEl.textContent = 'OPEN NOW';
+      } else {
+        numEl.className = 'count busy';
+        statEl.className = 'status busy-text';
+        statEl.textContent = 'WAITING';
+      }
+    }
+  }
+
+  function chg(i, d) {
+    const cur = counts.slice(i, i + 1).pop();
+    const next = Math.max(0, Math.min(9, cur + d));
+    counts.splice(i, 1, next);
+    const el = document.getElementById('c' + i);
+    el.style.transform = 'scale(1.08)';
+    setTimeout(() => el.style.transform = 'scale(1)', 90);
+    render();
+  }
+
+  function setChairs(n) { activeChairs = n; render(); }
+  function resetAll() { counts = new Array(0, 0, 0, 0, 0); render(); }
+  function toggleStandby() {
+    standby = !standby;
+    document.getElementById('standby').style.display = standby ? 'flex' : 'none';
+  }
+</script>
+</body>
+</html>
